@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>面试跟进待办</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("interview-followup-theme");
+        var theme = saved === "dark" || saved === "light"
+          ? saved
+          : (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        document.documentElement.setAttribute("data-theme", theme);
+      } catch (e) {
+        document.documentElement.setAttribute("data-theme", "light");
+      }
+    })();
+  </script>
+  <style>
+    :root {
+      --bg: #efe7dc;
+      --card: #fbf7f1;
+      --ink: #241c16;
+      --muted: #6f645a;
+      --line: #e3d5c4;
+      --accent: #9a3412;
+      --accent-ink: #fff7f2;
+      --done: #8a7d72;
+      --danger: #9f2d2d;
+      --shadow: 0 16px 40px rgba(70, 42, 18, 0.08);
+      color-scheme: light;
+    }
+
+    [data-theme="dark"] {
+      --bg: #14110f;
+      --card: #221c18;
+      --ink: #f6f0e8;
+      --muted: #b7aa9e;
+      --line: #3c332c;
+      --accent: #e7a06a;
+      --accent-ink: #2a160c;
+      --done: #9a8e84;
+      --danger: #f0b0a8;
+      --shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+      color-scheme: dark;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Avenir Next", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(900px 420px at 10% -10%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 60%),
+        var(--bg);
+    }
+
+    main {
+      width: min(720px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 48px 0 64px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+
+    .eyebrow {
+      margin: 0 0 6px;
+      font-size: 0.78rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.8rem, 4vw, 2.4rem);
+      font-weight: 650;
+      letter-spacing: -0.03em;
+    }
+
+    .sub {
+      margin: 8px 0 0;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    button, input {
+      font: inherit;
+      color: inherit;
+    }
+
+    #theme-toggle {
+      flex: none;
+      border: 1px solid var(--line);
+      background: var(--card);
+      border-radius: 999px;
+      padding: 8px 14px;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+    }
+
+    #theme-toggle:focus-visible,
+    input:focus-visible,
+    button:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    form, .board {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    form {
+      display: grid;
+      grid-template-columns: minmax(140px, 0.7fr) minmax(180px, 1.4fr) auto;
+      gap: 12px;
+      padding: 16px;
+      align-items: end;
+    }
+
+    label {
+      display: grid;
+      gap: 6px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    input[type="text"] {
+      width: 100%;
+      border: 1px solid var(--line);
+      background: transparent;
+      border-radius: 12px;
+      padding: 11px 12px;
+      color: var(--ink);
+    }
+
+    #add-button {
+      border: 0;
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-radius: 12px;
+      padding: 11px 16px;
+      cursor: pointer;
+      font-weight: 650;
+    }
+
+    #form-error {
+      grid-column: 1 / -1;
+      margin: 0;
+      color: var(--danger);
+      font-size: 0.9rem;
+    }
+
+    .board { margin-top: 16px; padding: 8px 8px 12px; }
+
+    #summary {
+      margin: 8px 12px 4px;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    #empty-state {
+      margin: 28px 12px 24px;
+      text-align: center;
+      color: var(--muted);
+    }
+
+    ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .item {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 12px;
+      align-items: start;
+      padding: 14px 12px;
+      border-top: 1px solid var(--line);
+    }
+
+    .check {
+      width: 1.15rem;
+      height: 1.15rem;
+      margin-top: 0.2rem;
+      accent-color: var(--accent);
+    }
+
+    .item-name {
+      margin: 0;
+      font-weight: 650;
+    }
+
+    .item-task {
+      margin: 4px 0 0;
+      line-height: 1.45;
+      overflow-wrap: anywhere;
+    }
+
+    .item.is-done .item-name,
+    .item.is-done .item-task {
+      color: var(--done);
+    }
+
+    .item.is-done .item-task {
+      text-decoration: line-through;
+    }
+
+    .delete {
+      border: 0;
+      background: transparent;
+      color: var(--danger);
+      cursor: pointer;
+      padding: 4px 6px;
+      border-radius: 8px;
+    }
+
+    .delete:hover { background: color-mix(in srgb, var(--danger) 12%, transparent); }
+
+    @media (max-width: 680px) {
+      main { padding-top: 28px; }
+      header { align-items: center; }
+      form { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <p class="eyebrow">Interview follow-up</p>
+        <h1>面试跟进待办</h1>
+        <p class="sub">记下候选人，以及下一次要跟进的事。内容只保存在这台浏览器里。</p>
+      </div>
+      <button id="theme-toggle" type="button" aria-pressed="false">深色</button>
+    </header>
+
+    <form id="add-form">
+      <label>
+        候选人姓名
+        <input id="candidate-name" name="name" type="text" maxlength="40" required autocomplete="name" placeholder="例如：林晓">
+      </label>
+      <label>
+        跟进事项
+        <input id="followup-task" name="task" type="text" maxlength="120" required autocomplete="off" placeholder="例如：发送二面时间">
+      </label>
+      <button id="add-button" type="submit">添加</button>
+      <p id="form-error" hidden></p>
+    </form>
+
+    <section class="board" aria-labelledby="summary">
+      <p id="summary">还没有跟进事项</p>
+      <p id="empty-state">加上一位候选人，开始跟进。</p>
+      <ul id="todo-list" hidden></ul>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      var STORAGE_KEY = "interview-followup-todos";
+      var THEME_KEY = "interview-followup-theme";
+
+      var form = document.getElementById("add-form");
+      var nameInput = document.getElementById("candidate-name");
+      var taskInput = document.getElementById("followup-task");
+      var list = document.getElementById("todo-list");
+      var empty = document.getElementById("empty-state");
+      var summary = document.getElementById("summary");
+      var themeButton = document.getElementById("theme-toggle");
+      var error = document.getElementById("form-error");
+      var items = loadItems();
+
+      function loadItems() {
+        try {
+          var raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return [];
+          var parsed = JSON.parse(raw);
+          if (!Array.isArray(parsed)) return [];
+          return parsed.filter(function (item) {
+            return item
+              && typeof item.id === "string"
+              && typeof item.name === "string"
+              && typeof item.task === "string"
+              && typeof item.done === "boolean";
+          });
+        } catch (e) {
+          return [];
+        }
+      }
+
+      function saveItems() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+      }
+
+      function uid() {
+        if (window.crypto && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+        return String(Date.now()) + "-" + Math.random().toString(16).slice(2);
+      }
+
+      function render() {
+        list.replaceChildren();
+        var openCount = 0;
+        items.forEach(function (item) {
+          if (!item.done) openCount += 1;
+
+          var li = document.createElement("li");
+          li.className = item.done ? "item is-done" : "item";
+          li.dataset.id = item.id;
+
+          var check = document.createElement("input");
+          check.type = "checkbox";
+          check.className = "check";
+          check.checked = item.done;
+          check.setAttribute(
+            "aria-label",
+            (item.done ? "标为未完成：" : "标为已完成：") + item.name + "，" + item.task
+          );
+
+          var body = document.createElement("div");
+          body.className = "item-body";
+          var name = document.createElement("p");
+          name.className = "item-name";
+          name.textContent = item.name;
+          var task = document.createElement("p");
+          task.className = "item-task";
+          task.textContent = item.task;
+          body.append(name, task);
+
+          var del = document.createElement("button");
+          del.type = "button";
+          del.className = "delete";
+          del.textContent = "删除";
+          del.setAttribute("aria-label", "删除：" + item.name + "，" + item.task);
+
+          li.append(check, body, del);
+          list.append(li);
+        });
+
+        var doneCount = items.length - openCount;
+        summary.textContent = items.length === 0
+          ? "还没有跟进事项"
+          : openCount + " 项待跟进 · " + doneCount + " 项已完成";
+        empty.hidden = items.length !== 0;
+        list.hidden = items.length === 0;
+      }
+
+      form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        var name = nameInput.value.trim();
+        var task = taskInput.value.trim();
+        if (!name || !task) {
+          error.hidden = false;
+          error.textContent = "请填写候选人姓名和跟进事项。";
+          (name ? taskInput : nameInput).focus();
+          return;
+        }
+        if (name.length > 40 || task.length > 120) {
+          error.hidden = false;
+          error.textContent = "姓名不超过 40 字，跟进事项不超过 120 字。";
+          return;
+        }
+        error.hidden = true;
+        error.textContent = "";
+        items.unshift({
+          id: uid(),
+          name: name,
+          task: task,
+          done: false,
+          createdAt: Date.now()
+        });
+        saveItems();
+        render();
+        form.reset();
+        nameInput.focus();
+      });
+
+      list.addEventListener("change", function (event) {
+        var target = event.target;
+        if (!target || target.type !== "checkbox") return;
+        var row = target.closest("li");
+        if (!row) return;
+        var found = items.find(function (item) { return item.id === row.dataset.id; });
+        if (!found) return;
+        found.done = target.checked;
+        saveItems();
+        render();
+      });
+
+      list.addEventListener("click", function (event) {
+        var button = event.target.closest("button.delete");
+        if (!button) return;
+        var row = button.closest("li");
+        if (!row) return;
+        items = items.filter(function (item) { return item.id !== row.dataset.id; });
+        saveItems();
+        render();
+      });
+
+      function applyTheme(theme) {
+        var isDark = theme === "dark";
+        document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
+        themeButton.setAttribute("aria-pressed", String(isDark));
+        themeButton.textContent = isDark ? "浅色" : "深色";
+        themeButton.setAttribute("aria-label", isDark ? "切换到浅色模式" : "切换到深色模式");
+      }
+
+      themeButton.addEventListener("click", function () {
+        var next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        localStorage.setItem(THEME_KEY, next);
+        applyTheme(next);
+      });
+
+      if (!document.documentElement.getAttribute("data-theme")) {
+        applyTheme("light");
+      } else {
+        applyTheme(document.documentElement.getAttribute("data-theme"));
+      }
+      render();
+    })();
+  </script>
+</body>
+</html>
